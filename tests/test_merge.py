@@ -61,17 +61,18 @@ class Tests(unittest.TestCase):
             report,ready=build(config,{"approved":[{"sha256":stream_key(B),"evidence":"fixture"}]},Path(tmp),fetch=lambda u: playlist(('','A',A)))
             self.assertFalse(ready)
             self.assertEqual(report["missing_approvals"],1)
-    def test_source_trust_excludes_tokens_and_blocked(self):
+    def test_source_trust_preserves_stream_tokens_and_blocks_explicit_secrets(self):
         cfg={"sources":[SOURCE],"discovery":"https://www.free-codecs.com/app/iptv-finder/playlist/","known_categories":[]}
         def fetch(url):
-            return "" if url==cfg["discovery"] else playlist(('','A',A),('','B',B),('','Token',C+"?token=private"))
+            return "" if url==cfg["discovery"] else playlist(('','A',A),('','B',B),('','Token',C+"?token=public-stream&signature=abc&expires=123"),('','Secret',C+"?password=private"))
         approvals={"approved":[],"trusted_sources":[{"id":"test","evidence":"fixture"}],"blocked":[stream_key(B)]}
         with tempfile.TemporaryDirectory() as tmp:
             report,ready=build(cfg,approvals,Path(tmp),fetch=fetch)
             self.assertTrue(ready)
-            self.assertEqual(report["approved_channels"],1)
+            self.assertEqual(report["approved_channels"],2)
             self.assertEqual(report["blocked_or_untrusted_entries"],2)
-            self.assertNotIn("token=private",(Path(tmp)/"tv.m3u").read_text())
+            self.assertIn("?token=public-stream&signature=abc&expires=123",(Path(tmp)/"tv.m3u").read_text())
+            self.assertNotIn("password=private",(Path(tmp)/"tv.m3u").read_text())
     def test_failed_trusted_initial_source_blocks(self):
         cfg={"sources":[SOURCE],"discovery":"https://www.free-codecs.com/app/iptv-finder/playlist/","known_categories":[]}
         approvals={"approved":[],"trusted_sources":[{"id":"test","evidence":"fixture"}]}

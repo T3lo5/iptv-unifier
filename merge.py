@@ -188,11 +188,15 @@ def trusted_sources(config):
     return trusted
 
 def safe_public_url(url):
-    # Evita publicar credenciais ou assinaturas aparentes, mesmo em fonte confiável.
-    sensitive = {"token","access_token","auth","authorization","password","passwd","session","sessionid",
-                 "key","api_key","apikey","signature","sig","policy","expires","jwt","hdnea","hdnts"}
-    q = parse_qs(urlsplit(url).query,keep_blank_values=True)
-    return not any(k.lower() in sensitive or k.lower().startswith("x-amz-") for k in q)
+    # Tokens e assinaturas de distribuição podem ser parte normal de um link IPTV.
+    # Preserve a URL exatamente como divulgada, exceto indícios explícitos de segredos de conta.
+    sensitive = {"username","password","passwd","pwd","client_secret","api_key","apikey",
+                 "access_token","refresh_token","authorization","session","sessionid","x-amz-security-token"}
+    p = urlsplit(url)
+    if p.username or p.password:
+        return False
+    q = parse_qs(p.query,keep_blank_values=True)
+    return not any(k.lower() in sensitive for k in q)
 
 def approved_urls(config):
     result = set()
