@@ -1,0 +1,14 @@
+{
+  "sources": [
+    {"id":"iptv-org","url":"https://iptv-org.github.io/iptv/index.m3u"},
+    {"id":"free-tv","url":"https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8"},
+    {"id":"free-codecs-news","url":"https://www.free-codecs.com/app/iptv-finder/data/ready/news.m3u","category":"News"},
+    {"id":"free-codecs-sports","url":"https://www.free-codecs.com/app/iptv-finder/data/ready/sports.m3u","category":"Sports"},
+    {"id":"free-codecs-movies","url":"https://www.free-codecs.com/app/iptv-finder/data/ready/movies.m3u","category":"Movies"},
+    {"id":"free-codecs-music","url":"https://www.free-codecs.com/app/iptv-finder/data/ready/music.m3u","category":"Music"},
+    {"id":"free-codecs-kids","url":"https://www.free-codecs.com/app/iptv-finder/data/ready/kids.m3u","category":"Kids"},
+    {"id":"free-codecs-general","url":"https://www.free-codecs.com/app/iptv-finder/data/ready/general.m3u","category":"General"}
+  ],
+  "discovery":"https://www.free-codecs.com/app/iptv-finder/playlist/",
+  "known_categories":["documentary","comedy","business","science","travel","religion","animation","public","series","education"]
+}
