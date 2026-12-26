@@ -1,6 +1,299 @@
 {
   "days": 3,
-  "xmltv_sources": [],
+  "xmltv_sources": [
+    {
+      "id": "freeepg-br",
+      "url": "https://www.free-epg.de/api/epg/br.xml.gz",
+      "hosts": [
+        "www.free-epg.de",
+        "free-epg.de"
+      ],
+      "country": "br",
+      "match_variants": true,
+      "match_names": true,
+      "facts_only": true,
+      "evidence": "https://github.com/PrinzMichiDE/free-epg-v2",
+      "license": "Public developer API; factual titles and airtimes only, upstream data license not confirmed"
+    },
+    {
+      "id": "freeepg-pt",
+      "url": "https://www.free-epg.de/api/epg/pt.xml.gz",
+      "hosts": [
+        "www.free-epg.de",
+        "free-epg.de"
+      ],
+      "country": "pt",
+      "match_variants": true,
+      "match_names": true,
+      "facts_only": true,
+      "evidence": "https://github.com/PrinzMichiDE/free-epg-v2",
+      "license": "Public developer API; factual titles and airtimes only, upstream data license not confirmed"
+    },
+    {
+      "id": "freeepg-gb",
+      "url": "https://www.free-epg.de/api/epg/gb.xml.gz",
+      "hosts": [
+        "www.free-epg.de",
+        "free-epg.de"
+      ],
+      "country": "gb",
+      "match_variants": true,
+      "match_names": true,
+      "facts_only": true,
+      "evidence": "https://github.com/PrinzMichiDE/free-epg-v2",
+      "license": "Public developer API; factual titles and airtimes only, upstream data license not confirmed"
+    },
+    {
+      "id": "freeepg-es",
+      "url": "https://www.free-epg.de/api/epg/es.xml.gz",
+      "hosts": [
+        "www.free-epg.de",
+        "free-epg.de"
+      ],
+      "country": "es",
+      "match_variants": true,
+      "match_names": true,
+      "facts_only": true,
+      "evidence": "https://github.com/PrinzMichiDE/free-epg-v2",
+      "license": "Public developer API; factual titles and airtimes only, upstream data license not confirmed"
+    },
+    {
+      "id": "freeepg-ar",
+      "url": "https://www.free-epg.de/api/epg/ar.xml.gz",
+      "hosts": [
+        "www.free-epg.de",
+        "free-epg.de"
+      ],
+      "country": "ar",
+      "match_variants": true,
+      "match_names": true,
+      "facts_only": true,
+      "evidence": "https://github.com/PrinzMichiDE/free-epg-v2",
+      "license": "Public developer API; factual titles and airtimes only, upstream data license not confirmed"
+    },
+    {
+      "id": "freeepg-mx",
+      "url": "https://www.free-epg.de/api/epg/mx.xml.gz",
+      "hosts": [
+        "www.free-epg.de",
+        "free-epg.de"
+      ],
+      "country": "mx",
+      "match_variants": true,
+      "match_names": true,
+      "facts_only": true,
+      "evidence": "https://github.com/PrinzMichiDE/free-epg-v2",
+      "license": "Public developer API; factual titles and airtimes only, upstream data license not confirmed"
+    },
+    {
+      "id": "freeepg-it",
+      "url": "https://www.free-epg.de/api/epg/it.xml.gz",
+      "hosts": [
+        "www.free-epg.de",
+        "free-epg.de"
+      ],
+      "country": "it",
+      "match_variants": true,
+      "match_names": true,
+      "facts_only": true,
+      "evidence": "https://github.com/PrinzMichiDE/free-epg-v2",
+      "license": "Public developer API; factual titles and airtimes only, upstream data license not confirmed"
+    },
+    {
+      "id": "freeepg-fr",
+      "url": "https://www.free-epg.de/api/epg/fr.xml.gz",
+      "hosts": [
+        "www.free-epg.de",
+        "free-epg.de"
+      ],
+      "country": "fr",
+      "match_variants": true,
+      "match_names": true,
+      "facts_only": true,
+      "evidence": "https://github.com/PrinzMichiDE/free-epg-v2",
+      "license": "Public developer API; factual titles and airtimes only, upstream data license not confirmed"
+    },
+    {
+      "id": "freeepg-cl",
+      "url": "https://www.free-epg.de/api/epg/cl.xml.gz",
+      "hosts": [
+        "www.free-epg.de",
+        "free-epg.de"
+      ],
+      "country": "cl",
+      "match_variants": true,
+      "match_names": true,
+      "facts_only": true,
+      "evidence": "https://github.com/PrinzMichiDE/free-epg-v2",
+      "license": "Public developer API; factual titles and airtimes only, upstream data license not confirmed"
+    },
+    {
+      "id": "freeepg-co",
+      "url": "https://www.free-epg.de/api/epg/co.xml.gz",
+      "hosts": [
+        "www.free-epg.de",
+        "free-epg.de"
+      ],
+      "country": "co",
+      "match_variants": true,
+      "match_names": true,
+      "facts_only": true,
+      "evidence": "https://github.com/PrinzMichiDE/free-epg-v2",
+      "license": "Public developer API; factual titles and airtimes only, upstream data license not confirmed"
+    },
+    {
+      "id": "freeepg-pe",
+      "url": "https://www.free-epg.de/api/epg/pe.xml.gz",
+      "hosts": [
+        "www.free-epg.de",
+        "free-epg.de"
+      ],
+      "country": "pe",
+      "match_variants": true,
+      "match_names": true,
+      "facts_only": true,
+      "evidence": "https://github.com/PrinzMichiDE/free-epg-v2",
+      "license": "Public developer API; factual titles and airtimes only, upstream data license not confirmed"
+    },
+    {
+      "id": "freeepg-ro",
+      "url": "https://www.free-epg.de/api/epg/ro.xml.gz",
+      "hosts": [
+        "www.free-epg.de",
+        "free-epg.de"
+      ],
+      "country": "ro",
+      "match_variants": true,
+      "match_names": true,
+      "facts_only": true,
+      "evidence": "https://github.com/PrinzMichiDE/free-epg-v2",
+      "license": "Public developer API; factual titles and airtimes only, upstream data license not confirmed"
+    },
+    {
+      "id": "freeepg-se",
+      "url": "https://www.free-epg.de/api/epg/se.xml.gz",
+      "hosts": [
+        "www.free-epg.de",
+        "free-epg.de"
+      ],
+      "country": "se",
+      "match_variants": true,
+      "match_names": true,
+      "facts_only": true,
+      "evidence": "https://github.com/PrinzMichiDE/free-epg-v2",
+      "license": "Public developer API; factual titles and airtimes only, upstream data license not confirmed"
+    },
+    {
+      "id": "freeepg-hu",
+      "url": "https://www.free-epg.de/api/epg/hu.xml.gz",
+      "hosts": [
+        "www.free-epg.de",
+        "free-epg.de"
+      ],
+      "country": "hu",
+      "match_variants": true,
+      "match_names": true,
+      "facts_only": true,
+      "evidence": "https://github.com/PrinzMichiDE/free-epg-v2",
+      "license": "Public developer API; factual titles and airtimes only, upstream data license not confirmed"
+    },
+    {
+      "id": "freeepg-nl",
+      "url": "https://www.free-epg.de/api/epg/nl.xml.gz",
+      "hosts": [
+        "www.free-epg.de",
+        "free-epg.de"
+      ],
+      "country": "nl",
+      "match_variants": true,
+      "match_names": true,
+      "facts_only": true,
+      "evidence": "https://github.com/PrinzMichiDE/free-epg-v2",
+      "license": "Public developer API; factual titles and airtimes only, upstream data license not confirmed"
+    },
+    {
+      "id": "freeepg-za",
+      "url": "https://www.free-epg.de/api/epg/za.xml.gz",
+      "hosts": [
+        "www.free-epg.de",
+        "free-epg.de"
+      ],
+      "country": "za",
+      "match_variants": true,
+      "match_names": true,
+      "facts_only": true,
+      "evidence": "https://github.com/PrinzMichiDE/free-epg-v2",
+      "license": "Public developer API; factual titles and airtimes only, upstream data license not confirmed"
+    },
+    {
+      "id": "freeepg-jp",
+      "url": "https://www.free-epg.de/api/epg/jp.xml.gz",
+      "hosts": [
+        "www.free-epg.de",
+        "free-epg.de"
+      ],
+      "country": "jp",
+      "match_variants": true,
+      "match_names": true,
+      "facts_only": true,
+      "evidence": "https://github.com/PrinzMichiDE/free-epg-v2",
+      "license": "Public developer API; factual titles and airtimes only, upstream data license not confirmed"
+    },
+    {
+      "id": "freeepg-gr",
+      "url": "https://www.free-epg.de/api/epg/gr.xml.gz",
+      "hosts": [
+        "www.free-epg.de",
+        "free-epg.de"
+      ],
+      "country": "gr",
+      "match_variants": true,
+      "match_names": true,
+      "facts_only": true,
+      "evidence": "https://github.com/PrinzMichiDE/free-epg-v2",
+      "license": "Public developer API; factual titles and airtimes only, upstream data license not confirmed"
+    },
+    {
+      "id": "freeepg-tr",
+      "url": "https://www.free-epg.de/api/epg/tr.xml.gz",
+      "hosts": [
+        "www.free-epg.de",
+        "free-epg.de"
+      ],
+      "country": "tr",
+      "match_variants": true,
+      "match_names": true,
+      "facts_only": true,
+      "evidence": "https://github.com/PrinzMichiDE/free-epg-v2",
+      "license": "Public developer API; factual titles and airtimes only, upstream data license not confirmed"
+    },
+    {
+      "id": "freeepg-cz",
+      "url": "https://www.free-epg.de/api/epg/cz.xml.gz",
+      "hosts": [
+        "www.free-epg.de",
+        "free-epg.de"
+      ],
+      "country": "cz",
+      "match_variants": true,
+      "match_names": true,
+      "facts_only": true,
+      "evidence": "https://github.com/PrinzMichiDE/free-epg-v2",
+      "license": "Public developer API; factual titles and airtimes only, upstream data license not confirmed"
+    },
+    {
+      "id": "teleonline",
+      "url": "https://teleonline.github.io/epg/epg.xml.gz",
+      "hosts": [
+        "teleonline.github.io"
+      ],
+      "match_variants": true,
+      "match_names": true,
+      "facts_only": true,
+      "evidence": "https://github.com/teleonline/epg",
+      "license": "Public guide for players and applications; factual titles and airtimes only, upstream data license not confirmed"
+    }
+  ],
   "tvmaze": {
     "enabled": true,
     "auto_match": true,

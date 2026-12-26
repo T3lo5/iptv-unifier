@@ -42,13 +42,13 @@ O workflow só envia arquivos estáticos e relatório agregado. Sem fontes confi
 
 [Documentação oficial GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 
-## EPG (v0.2)
+## EPG (v0.3)
 
-A rotina também lê `epg_sources.json` e gera `epg.xml`, `epg.xml.gz` e `epg-attribution.txt` somente quando existem programas de canais autorizados, com correspondência de ID exata. O M3U recebe `x-tvg-url` e `url-tvg` automaticamente quando a URL pública foi configurada e o guia existe. O relatório mede cobertura e falhas. Não há horários inventados.
+A rotina também lê `epg_sources.json` e gera `epg.xml`, `epg.xml.gz` e `epg-attribution.txt` somente quando existem programas de canais autorizados, com correspondência de ID exata ou nome e país não ambíguos. O M3U recebe `x-tvg-url` e `url-tvg` automaticamente quando a URL pública foi configurada e o guia existe. O relatório mede cobertura e falhas. Não há horários inventados.
 
 ### XMLTV
 
-Adicione em `xmltv_sources` apenas guias com autorização de redistribuição verificada e licença compatível com as demais fontes. Campos: `id`, `url` (HTTPS), `hosts` (lista de hosts autorizados, incluindo redirects), `evidence`, `license` e opcional `aliases` (ID da fonte → tvg-id exato da playlist). Aceita XML e gzip; normaliza horários para UTC, elimina duplicações por canal/início e limita a janela a três dias. A ordem das fontes define prioridade.
+A configuração inclui fontes públicas documentadas para uso por aplicações (FreeEPG e Teleonline). Delas são importados somente títulos e horários factuais, não sinopses, imagens ou dados editoriais; a licença integral dos dados a montante não foi confirmada. Não confunda acesso público com autorização de redistribuição integral. Para novas fontes, registre a evidência e a licença ou a limitação de uso. Campos: `id`, `url` (HTTPS), `hosts` (lista de hosts autorizados, incluindo redirects), `evidence`, `license` e opcional `aliases` (ID da fonte → tvg-id exato da playlist). Aceita XML e gzip; normaliza horários para UTC, elimina duplicações por canal/início e limita a janela a três dias. Cada canal fica com a fonte que fornece mais duração válida dentro da janela, usando a ordem configurada como desempate. Não junta grades sobrepostas de fontes distintas. As opções `match_variants`, `match_names`, `country` e `facts_only` permitem associar variantes técnicas SD/HD do mesmo ID, nomes exatos com país (sem aproximação ou remoção de região), e limitar os campos a títulos e horários. A cobertura por país e fonte aparece no relatório.
 
 ### TVmaze
 

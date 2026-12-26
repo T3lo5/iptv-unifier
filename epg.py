@@ -63,13 +63,92 @@ def xml_time(s):
 def stamp(d):
     return d.astimezone(UTC).strftime("%Y%m%d%H%M%S +0000")
 
-def collect_xml(root, targets, now, days, aliases):
+def channel_base(cid):
+    return re.sub(r"@(?:SD|HD|FHD|UHD|4K)$", "", cid, flags=re.I)
+
+def country_code(value):
+    value=(value or "").lower()
+    return {"gb":"uk"}.get(value,value) if re.fullmatch(r"[a-z]{2}",value) else ""
+
+def id_country(cid):
+    m=re.search(r"\.([a-z]{2})(?:@[^ ]+)?$",cid,re.I)
+    return country_code(m.group(1)) if m else ""
+
+def guide_name(value, country):
+    # Only remove exact technical labels, not local affiliate or timezone qualifiers.
+    prefix="(?:gb|uk)" if country=="uk" else re.escape(country)
+    value=re.sub(r"^"+prefix+r"\s+-\s+", "", value, flags=re.I) if country else value
+    value=re.sub(r"\s*\[(?:Not 24/7|Geo-blocked)\]", "", value, flags=re.I)
+    value=re.sub(r"\s*\((?:[0-9]{3,4}[pi]|HD|SD|FHD|UHD)\)", "", value, flags=re.I)
+    value=re.sub(r"\s+(?:HD|SD|FHD|UHD|4K|[0-9]{3,4}[pi])$", "", value, flags=re.I)
+    return "".join(c for c in unicodedata.normalize("NFKD",value).casefold() if c.isalnum() or c=="+")
+
+def xml_bindings(root, entries, source):
+    targets={e.attrs["tvg-id"]:e for e in entries if e.attrs.get("tvg-id")}
+    bases={}
+    names={}
+    for cid,e in targets.items():
+        base=channel_base(cid).casefold()
+        bases.setdefault(base,set()).add(cid)
+        country=id_country(cid)
+        if country:
+            for name in {e.name,e.attrs.get("tvg-name","")}:
+                key=guide_name(name,country)
+                if key:
+                    names.setdefault((country,key),set()).add(base)
+    result={}
+    aliases=source.get("aliases",{})
+    for node in root.findall("channel"):
+        rid=node.get("id") or ""
+        if not rid:
+            continue
+        if rid in aliases:
+            found={aliases[rid]} & targets.keys()
+        elif rid in targets:
+            found={rid}
+            if source.get("match_variants"):
+                found |= bases.get(channel_base(rid).casefold(),set())
+        elif source.get("match_variants") and channel_base(rid).casefold() in bases:
+            found=bases[channel_base(rid).casefold()]
+        elif source.get("match_names"):
+            country=country_code(node.get("country")) or id_country(rid) or country_code(source.get("country"))
+            if not country:
+                continue
+            if source.get("country") and country!=country_code(source["country"]):
+                continue
+            candidates=set()
+            for n in node.findall("display-name"):
+                key=guide_name(n.text or "",country)
+                candidates |= names.get((country,key),set())
+            found=bases[next(iter(candidates))] if len(candidates)==1 else set()
+        else:
+            found=set()
+        if found:
+            result[rid]=found
+    # Multiple different source IDs for one target may be conflicting regional feeds.
+    # Prefer the exact/base ID; otherwise refuse ambiguous matches.
+    reverse={}
+    for rid,cids in result.items():
+        for cid in cids:
+            reverse.setdefault(cid,[]).append(rid)
+    final={}
+    for cid,rids in reverse.items():
+        exact=[r for r in rids if r==cid]
+        base=[r for r in rids if channel_base(r).casefold()==channel_base(cid).casefold()]
+        explicit=[r for r in rids if aliases.get(r)==cid]
+        chosen=explicit or exact or base or rids
+        if len(chosen)==1:
+            final.setdefault(chosen[0],set()).add(cid)
+    return final
+
+def collect_xml(root, targets, now, days, aliases, bindings=None, facts_only=False):
     result=[]
     declared={n.get("id") for n in root.findall("channel")}
+    end=now+timedelta(days=days)
     for p in root.findall("programme"):
         raw_id=p.get("channel")
-        cid=aliases.get(raw_id,raw_id)
-        if raw_id not in declared or cid not in targets:
+        cids=bindings.get(raw_id,set()) if bindings is not None else {aliases.get(raw_id,raw_id)}
+        if raw_id not in declared or not cids:
             continue
         try:
             start=xml_time(p.get("start"))
@@ -77,15 +156,18 @@ def collect_xml(root, targets, now, days, aliases):
         except (ValueError,TypeError):
             continue
         title=p.findtext("title")
-        if not title or not title.strip() or stop<=start or stop<=now or start>=now+timedelta(days=days):
+        if not title or not title.strip() or stop<=start or stop<=now or start>=end:
             continue
-        item=ET.Element("programme",{"channel":cid,"start":stamp(start),"stop":stamp(stop)})
-        # Keep only guide fields that have been reviewed for redistribution, no images or links from untrusted XML.
-        for child in p:
-            if child.tag in {"title","sub-title","desc","category","episode-num"} and child.text:
-                attrs={k:v for k,v in child.attrib.items() if k in {"lang","system"}}
-                ET.SubElement(item,child.tag,attrs).text=child.text
-        result.append(item)
+        for cid in cids:
+            if cid not in targets:
+                continue
+            item=ET.Element("programme",{"channel":cid,"start":stamp(start),"stop":stamp(stop)})
+            fields={"title"} if facts_only else {"title","sub-title","desc","category","episode-num"}
+            for child in p:
+                if child.tag in fields and child.text:
+                    attrs={k:v for k,v in child.attrib.items() if k in {"lang","system"}}
+                    ET.SubElement(item,child.tag,attrs).text=child.text
+            result.append(item)
     return result
 
 def collect_tvmaze(rows, targets, bindings, now, days):
@@ -169,10 +251,22 @@ def build_epg(entries, config, out, fetch=fetch_bytes, now=None):
     programme={}
     statuses=[]
     credits=[]
+    # Keep a single authoritative guide per channel, avoiding incompatible overlapping schedules.
+    chosen={}
     def add(items):
+        grouped={}
         for item in items:
-            key=(item.get("channel"),item.get("start"))
-            programme.setdefault(key,item) # sources ordered by priority
+            grouped.setdefault(item.get("channel"),{}).setdefault(item.get("start"),item)
+        for cid,by_start in grouped.items():
+            ordered=sorted(by_start.values(),key=lambda p:p.get("start"))
+            clean=[]
+            for item in ordered:
+                if not clean or item.get("start")>=clean[-1].get("stop"):
+                    clean.append(item)
+            # Prefer the source supplying the longest actual duration in our window.
+            score=sum((min(xml_time(p.get("stop")),now+timedelta(days=days))-max(xml_time(p.get("start")),now)).total_seconds() for p in clean)
+            if score>chosen.get(cid,(0,[]))[0]:
+                chosen[cid]=(score,clean)
     for source in config.get("xmltv_sources",[]):
         sid=source.get("id","unnamed")
         try:
@@ -184,9 +278,10 @@ def build_epg(entries, config, out, fetch=fetch_bytes, now=None):
                 statuses.append({"id":sid,"status":"no_published_channels"})
                 continue
             root=parse_xml(fetch(source["url"],hosts))
-            items=collect_xml(root,targets,now,days,source.get("aliases",{}))
+            bindings=xml_bindings(root,entries,source)
+            items=collect_xml(root,targets,now,days,source.get("aliases",{}),bindings,source.get("facts_only",False))
             add(items)
-            statuses.append({"id":sid,"status":"valid","programmes":len(items)})
+            statuses.append({"id":sid,"status":"valid","matched_channels":len({p.get("channel") for p in items}),"programmes":len(items)})
             if items:
                 credits.append(f'{sid}: {source["license"]} — {source["evidence"]}')
         except Exception as exc:
@@ -225,6 +320,7 @@ def build_epg(entries, config, out, fetch=fetch_bytes, now=None):
         except Exception as exc:
             statuses.append({"id":"tvmaze-full","status":"failed","error":type(exc).__name__})
     if tvmaze.get("enabled",False):
+        manual_items=[]
         for country, bindings in sorted(by_country.items()):
             for offset in range(-1,days+1):
                 date=(now+timedelta(days=offset)).date().isoformat()
@@ -234,14 +330,19 @@ def build_epg(entries, config, out, fetch=fetch_bytes, now=None):
                     if not isinstance(rows,list):
                         raise ValueError("invalid TVmaze response")
                     items=collect_tvmaze(rows,targets,bindings,now,days)
-                    add(items)
+                    manual_items.extend(items)
                     statuses.append({"id":"tvmaze-"+country+"-"+date,"status":"valid","programmes":len(items)})
                     if items and TVMAZE_CREDIT not in credits:
                         credits.append(TVMAZE_CREDIT)
                 except Exception as exc:
                     statuses.append({"id":"tvmaze-"+country+"-"+date,"status":"failed","error":type(exc).__name__})
+        add(manual_items)
+    for _,items in chosen.values():
+        for item in items:
+            programme[(item.get("channel"),item.get("start"))]=item
     covered={p.get("channel") for p in programme.values()}
     report={"eligible_channels":len(targets),"covered_channels":len(covered),"programmes":len(programme),
+            "by_country":{cc:sum(id_country(c)==cc for c in covered) for cc in sorted({id_country(c) for c in covered}) if cc},
             "sources":statuses,"tvmaze_mappings":sum(map(len,by_country.values())),
             "automatic_network_matches":auto_count,"coverage":"partial; no invented programmes","credits":credits}
     if not programme:

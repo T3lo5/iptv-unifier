@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
 from merge import Entry, build, stream_key
-from epg import build_epg, parse_xml, automatic_bindings
+from epg import build_epg, parse_xml, automatic_bindings, xml_bindings
 
 NOW=datetime(2026,12,26,15,tzinfo=timezone.utc)
 ENTRY=Entry("Channel A",{"tvg-id":"A.br"},"https://example.org/a.m3u8","test",{"News"})
@@ -75,6 +75,32 @@ class EPGTests(unittest.TestCase):
         self.assertEqual(automatic_bindings([entry],rows),{7:"A.br@HD"})
         other=Entry("Channel A",{"tvg-id":"Another.br"},"https://example.org/b","test")
         self.assertEqual(automatic_bindings([entry,other],rows),{})
+    def test_xml_country_names_variants_and_ambiguity(self):
+        def entry(cid,name):
+            return Entry(name,{"tvg-id":cid},"https://example.org/a","test")
+        entries=[entry("A.br@SD","Channel A (720p)"),entry("A.br@HD","Channel A HD"),
+                 entry("A.us","Channel A"),entry("A.br@East","Channel A East"),
+                 entry("Plus.br","Plus"),entry("Plus1.br","Plus+1"),
+                 entry("B.br","Other"),entry("C.br","Other")]
+        root=ET.fromstring('<tv><channel id="A.br"><display-name>Channel A</display-name></channel>'
+            '<channel id="2" country="br"><display-name>Plus+1 HD</display-name></channel>'
+            '<channel id="3" country="br"><display-name>Other</display-name></channel>'
+            '<channel id="4"><display-name>Plus</display-name></channel></tv>')
+        self.assertEqual(xml_bindings(root,entries,{"match_variants":True,"match_names":True}),
+                         {"A.br":{"A.br@SD","A.br@HD"},"2":{"Plus1.br"}})
+    def test_facts_only_and_overlap(self):
+        cfg=xml_config()
+        cfg["xmltv_sources"][0]["facts_only"]=True
+        raw=XML.replace(b"<title>News</title>",b"<title>News</title><desc>Do not copy</desc>")
+        raw=raw.replace(b"</tv>",b'<programme channel="source-A" start="20261226153000 +0000" stop="20261226163000 +0000"><title>Overlap</title></programme></tv>')
+        with tempfile.TemporaryDirectory() as tmp:
+            r,ready=build_epg([ENTRY],cfg,Path(tmp),fetch=lambda *args:raw,now=NOW)
+            self.assertTrue(ready)
+            self.assertEqual(r["programmes"],1)
+            data=(Path(tmp)/"epg.xml").read_bytes()
+            self.assertNotIn(b"Do not copy",data)
+            self.assertNotIn(b"Overlap",data)
+            self.assertEqual(r["by_country"],{"br":1})
     def test_m3u_epg_header_and_status(self):
         config={"sources":[{"id":"test","url":"https://iptv-org.github.io/iptv/index.m3u"}],
                 "discovery":"https://www.free-codecs.com/app/iptv-finder/playlist/","known_categories":[]}
