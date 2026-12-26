@@ -1,3 +1,18 @@
 {
-  "approved": []
+  "trusted_sources": [
+    {
+      "id": "iptv-org",
+      "evidence": "https://github.com/iptv-org/iptv#legal — catalogo CC0 de URLs publicas, escolhidas pelo projeto como intencionalmente publicadas por titulares; confianca de fonte solicitada pelo operador em 2026-12-26."
+    },
+    {
+      "id": "free-tv",
+      "evidence": "https://github.com/Free-TV/IPTV#philosophy — lista curada cujo criterio exclui canais pagos e exige disponibilidade gratuita oficial; confianca de fonte solicitada pelo operador em 2026-12-26."
+    },
+    {
+      "id": "free-codecs",
+      "evidence": "https://www.free-codecs.com/app/iptv-finder/playlist/ — listas derivadas do IPTV-ORG, publicamente oferecidas como exportacoes M3U; confianca de fonte solicitada pelo operador em 2026-12-26."
+    }
+  ],
+  "approved": [],
+  "blocked": []
 }

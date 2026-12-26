@@ -18,30 +18,46 @@ python3 merge.py --review .review
 
 O relatório `public/report.json` mostra entradas, falhas de fonte, duplicados, canais aprovados e aprovações ausentes. `.review/candidates.json` contém URLs e hashes para revisão local; nunca faça commit ou publique esse arquivo. Não abre os vídeos. M3U bem-formado não prova reprodução nem autorização.
 
-### Revisão de direitos
+### Confiança por fonte
 
-A lista de aprovações começa vazia. Para aprovar um stream, confirme que seu titular autoriza o acesso e a inclusão do link em uma lista pública, que o URL não contém credenciais privadas ou acesso temporário, e que a publicação respeita regras geográficas e de logotipo. Copie o SHA-256 da URL exata de `.review/candidates.json` para `approvals.json`:
+O operador optou por revisão das **fontes** em vez de auditoria individual de milhares de URLs. `approvals.json` registra IPTV-ORG, Free-TV e Free-Codecs como fontes confiáveis, com links para os critérios de curadoria documentados. Isso não certifica a licença ou reprodução de cada stream: o projeto só publica links e metadados, sem hospedar nem retransmitir vídeo.
 
-```json
-{"approved":[{"sha256":"<64 caracteres hexadecimais do candidato>","evidence":"URL ou referência da autorização e data da revisão"}]}
-```
-
-Não aprove em massa só porque uma playlist afirma listar canais grátis. O programa exige um registro de evidência, mas não verifica direitos automaticamente. Se uma URL mudar, ela precisa de nova revisão. Se alguma aprovação ficar ausente ou nenhuma for encontrada, o deploy não ocorre: revise o relatório antes de remover aprovações antigas. Revogue qualquer stream cuja autorização expire.
+URLs com parâmetros de credenciais, tokens ou assinaturas aparentes são descartadas conservadoramente. O campo `blocked` aceita o SHA-256 da URL exata para exclusão de qualquer fonte. `approved` permite aprovações individuais adicionais, com evidência. Não adicione fontes desconhecidas sem revisar a política delas. Se uma fonte inicial confiável falhar, o deploy é bloqueado para evitar substituir a playlist completa por uma parcial. Falhas em categorias descobertas extras são reportadas e não bloqueiam.
 
 ## Deduplicação
 
-Agrupa URL exata ou tvg-id, ou nome normalizado + tvg-country quando não existe ID. Sem esses sinais mantém homônimos distintos. A publicação considera apenas URLs aprovadas, seleciona uma por grupo, preserva os atributos EXTINF e logos, reúne categorias e não expõe alternativas não aprovadas. Metadados de fontes distintas podem divergir; não há teste de resolução, saúde ou reprodução. Manifests HLS individuais, URLs não HTTP(S), arquivos HTML e entradas inválidas são rejeitados. Opções privadas de player, cabeçalhos e EPG global não são exportados; streams que dependem delas podem não tocar.
+Agrupa URL exata ou tvg-id, ou nome normalizado + tvg-country quando não existe ID. Sem esses sinais mantém homônimos distintos. A publicação considera apenas URLs aprovadas, seleciona uma por grupo, preserva atributos EXTINF usuais e logos (sem URLs com parâmetros sensíveis), reúne categorias e não expõe alternativas não aprovadas. Metadados de fontes distintas podem divergir; não há teste de resolução, saúde ou reprodução. Manifests HLS individuais, URLs não HTTP(S), arquivos HTML e entradas inválidas são rejeitados. Opções privadas de player, cabeçalhos e o EPG global das listas de terceiros não são exportados; streams que dependem delas podem não tocar.
 
 ## Publicar de forma estável (GitHub Pages)
 
 1. Crie um repositório novo, preferencialmente público **somente para código/configuração autorizada**, com nome `iptv-unifier`. Nenhum repo existente precisa ser alterado.
 2. Em Settings > Pages, selecione GitHub Actions como fonte de publicação.
-3. Em Settings > Secrets and variables > Actions > Variables, crie a variável `PUBLISH_ENABLED` com valor `true` **após revisão**.
-4. Após inserir aprovações verificadas, execute Actions > IPTV - atualizar e publicar > Run workflow.
+3. O deploy está habilitado por padrão após a configuração do Pages. Para pausá-lo, configure a variável `PUBLISH_ENABLED` como `false` em Settings > Secrets and variables > Actions > Variables.
+4. Após revisar as fontes configuradas, execute Actions > IPTV - atualizar e publicar > Run workflow.
 5. Veja o relatório de fontes no artifact e confirme o deployment. A rotina também roda a cada seis horas (UTC, sujeito a atrasos do GitHub).
 
 Endereço esperado (não existe antes do primeiro deploy bem-sucedido): `https://<usuario>.github.io/iptv-unifier/tv.m3u`. Categorias: `news-tv.m3u`, `sports-tv.m3u` etc., quando existirem canais autorizados. Para encurtar, use nome curto de repo ou domínio próprio configurado no Pages. Um encurtador HTTP pode funcionar, mas depende do player aceitar redirecionamentos; prefira a URL direta. GitHub Pages gratuito pode exigir repositório público; não coloque segredos no repo.
 
-O workflow só envia arquivos estáticos e relatório agregado. Sem aprovações ou se faltar uma URL aprovada, não publica. Não substitui automaticamente uma URL autorizada por outra não revisada. O Pages mantém o último deploy bem-sucedido; se desejar revogar imediatamente um conteúdo, despublique o Pages enquanto corrige a lista.
+O workflow só envia arquivos estáticos e relatório agregado. Sem fontes confiáveis ou aprovações cadastradas, publica apenas a página de status e o relatório, não um M3U vazio. Se alguma URL individualmente aprovada faltar ou uma fonte inicial confiável falhar, não implanta. Não substitui automaticamente uma URL autorizada por outra não revisada. O Pages mantém o último deploy bem-sucedido; se desejar revogar imediatamente um conteúdo, despublique o Pages enquanto corrige a lista.
 
 [Documentação oficial GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
+
+## EPG (v0.2)
+
+A rotina também lê `epg_sources.json` e gera `epg.xml`, `epg.xml.gz` e `epg-attribution.txt` somente quando existem programas de canais autorizados, com correspondência de ID exata. O M3U recebe `x-tvg-url` e `url-tvg` automaticamente quando a URL pública foi configurada e o guia existe. O relatório mede cobertura e falhas. Não há horários inventados.
+
+### XMLTV
+
+Adicione em `xmltv_sources` apenas guias com autorização de redistribuição verificada e licença compatível com as demais fontes. Campos: `id`, `url` (HTTPS), `hosts` (lista de hosts autorizados, incluindo redirects), `evidence`, `license` e opcional `aliases` (ID da fonte → tvg-id exato da playlist). Aceita XML e gzip; normaliza horários para UTC, elimina duplicações por canal/início e limita a janela a três dias. A ordem das fontes define prioridade.
+
+### TVmaze
+
+A [API TVmaze](https://www.tvmaze.com/api) disponibiliza dados em CC BY-SA 4.0, com crédito e ShareAlike. A integração usa apenas episódios com horário e duração informados e a rede linear correspondente. Cobertura não equivale à programação completa; não inclui automaticamente esportes, filmes, notícias ou reprises. Configure `tvmaze.mappings` com `country` (ISO de duas letras), `network_id` (ID numérico da rede), `tvg_id` (ID exato do canal aprovado, incluindo sufixo @ quando existir) e `evidence` (prova da correspondência da rede). Os mapeamentos manuais começam vazios. Com auto_match habilitado, o índice global futuro da TVmaze associa automaticamente somente nomes normalizados exatos de redes lineares com o mesmo país e um único tvg-id candidato. Não há aproximação por similaridade; casos ambíguos ficam sem associação. Registros manuais têm precedência.
+
+O projeto não presume que a licença do código do IPTV-ORG EPG conceda direito de republicar todos os dados coletados por suas ferramentas. Para usar um XMLTV produzido por terceiros, revise a licença dos dados de origem e inclua apenas fontes compatíveis. Conteúdo TVmaze transformado no guia fica sob CC BY-SA 4.0 com atribuição no XML, arquivo de créditos e links de origem.
+
+```sh
+python3 merge.py --public-base https://t3lo5.github.io/iptv-unifier --review .review
+```
+
+O Pages publica inicialmente o relatório e a página de status quando ainda não há canais de fontes confiáveis. Não há lista ou EPG fictícios. A pasta `public/` é saída descartável; use uma pasta limpa para cada compilação local.

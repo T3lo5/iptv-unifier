@@ -1,0 +1,9 @@
+{
+  "days": 3,
+  "xmltv_sources": [],
+  "tvmaze": {
+    "enabled": true,
+    "auto_match": true,
+    "mappings": []
+  }
+}

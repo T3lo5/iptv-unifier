@@ -5,12 +5,12 @@ import json
 import re
 import sys
 import unicodedata
-from collections import Counter
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import parse_qs, urljoin, urlsplit
 from urllib.request import Request, HTTPRedirectHandler, build_opener
+from epg import build_epg
 
 MAX_BYTES = 32 * 1024 * 1024
 BASE = "https://www.free-codecs.com/app/iptv-finder/data/ready/"
@@ -178,6 +178,22 @@ def merge(entries):
         groups.setdefault(root(i), []).append(e)
     return list(groups.values())
 
+def trusted_sources(config):
+    trusted = set()
+    for item in config.get("trusted_sources", []):
+        sid = item.get("id", "")
+        if not SAFE_SLUG.fullmatch(sid) or not item.get("evidence","").strip():
+            raise ValueError("fonte confiável exige ID e evidência")
+        trusted.add(sid)
+    return trusted
+
+def safe_public_url(url):
+    # Evita publicar credenciais ou assinaturas aparentes, mesmo em fonte confiável.
+    sensitive = {"token","access_token","auth","authorization","password","passwd","session","sessionid",
+                 "key","api_key","apikey","signature","sig","policy","expires","jwt","hdnea","hdnts"}
+    q = parse_qs(urlsplit(url).query,keep_blank_values=True)
+    return not any(k.lower() in sensitive or k.lower().startswith("x-amz-") for k in q)
+
 def approved_urls(config):
     result = set()
     for item in config["approved"]:
@@ -206,11 +222,12 @@ def choose(group, allowed):
 def clean(value):
     return str(value).replace("\r"," ").replace("\n"," ").replace('"', "'")
 
-def write_m3u(path, entries):
+def write_m3u(path, entries, epg_url=None):
     with path.open("w", encoding="utf-8", newline="\n") as f:
-        f.write("#EXTM3U\n")
+        header = f'#EXTM3U x-tvg-url="{clean(epg_url)}" url-tvg="{clean(epg_url)}"' if epg_url else "#EXTM3U"
+        f.write(header+"\n")
         for e in sorted(entries, key=lambda e:(e.name.casefold(), e.url)):
-            attrs = dict(e.attrs)
+            attrs = {k:v for k,v in e.attrs.items() if k in {"tvg-id","tvg-name","tvg-logo","tvg-country","tvg-language","group-title","tvg-shift"} and (not v.startswith(("http://","https://")) or safe_public_url(v))}
             if e.categories:
                 attrs["group-title"] = ";".join(sorted(e.categories, key=str.casefold))
             attr_text = " ".join(f'{k}="{clean(v)}"' for k,v in sorted(attrs.items()))
@@ -218,8 +235,10 @@ def write_m3u(path, entries):
             # Opções de cabeçalho, cookies e credenciais não são publicadas.
             f.write(e.url+"\n")
 
-def build(config, approvals, out, review=None, fetch=download):
-    allowed = approved_urls(approvals)
+def build(config, approvals, out, review=None, fetch=download, epg_config=None, public_base=None, epg_fetch=None):
+    explicit = approved_urls(approvals)
+    trusted = trusted_sources(approvals)
+    blocked = set(approvals.get("blocked", []))
     extra, discovery_error = discovered(config, fetch)
     entries, results = [], []
     for source in config["sources"] + extra:
@@ -231,27 +250,49 @@ def build(config, approvals, out, review=None, fetch=download):
             results.append({"id":source["id"],"status":"failed","error":type(exc).__name__})
     # Aprovação exata antes de deduplicar impede que uma ponte não aprovada
     # una dois canais autorizados diferentes.
-    approved_entries = [e for e in entries if stream_key(e.url) in allowed]
+    approved_entries = [e for e in entries
+        if stream_key(e.url) not in blocked and safe_public_url(e.url)
+        and (stream_key(e.url) in explicit or e.source in trusted
+             or ("free-codecs" in trusted and e.source.startswith("free-codecs-")))]
+    allowed = {stream_key(e.url) for e in approved_entries}
     groups = merge(entries)
     selected = [choose(g, allowed) for g in merge(approved_entries)]
-    found = {stream_key(e.url) for e in approved_entries}
-    missing = allowed-found
+    missing = (explicit-blocked)-allowed
+    trusted_failed = [r["id"] for r in results if r["status"] == "failed"
+        and any(s["id"]==r["id"] for s in config["sources"])
+        and (r["id"] in trusted or ("free-codecs" in trusted and r["id"].startswith("free-codecs-")))]
+    deployment_blocked = bool(missing or trusted_failed)
     report = {"sources":results,"discovery_error":discovery_error,"input_entries":len(entries),
               "candidate_groups":len(groups),"duplicate_entries":len(entries)-len(groups),
               "approved_channels":len(selected),"missing_approvals":len(missing),
-              "stream_playback_checked":False,"authorization":"manual evidence per exact URL"}
+              "stream_playback_checked":False,"authorization":"source-level trust (not individual certification); optional exact URL approvals",
+              "trusted_source_failures":trusted_failed,"blocked_or_untrusted_entries":len(entries)-len(approved_entries)}
     out.mkdir(parents=True, exist_ok=True)
-    (out/"report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n", encoding="utf-8")
     if review:
         review.mkdir(parents=True, exist_ok=True)
         candidates = [{"name":e.name,"source":e.source,"url":e.url,"sha256":stream_key(e.url),
                        "tvg_id":e.attrs.get("tvg-id",""),"categories":sorted(e.categories)}
                       for e in entries]
         (review/"candidates.json").write_text(json.dumps(candidates,ensure_ascii=False,indent=2),encoding="utf-8")
-    # Não sobrescrever uma publicação existente com resultado parcial ou vazio.
-    if not selected or missing:
+    # Sem dados aprovados, gerar só status. Se faltarem aprovações, não implantar.
+    epg_url = None
+    epg_ready = False
+    if epg_config is not None:
+        kwargs = {"fetch":epg_fetch} if epg_fetch is not None else {}
+        report["epg"], epg_ready = build_epg(selected if not deployment_blocked else [], epg_config, out, **kwargs)
+        if epg_ready and public_base:
+            p = urlsplit(public_base)
+            if p.scheme != "https" or not p.hostname or p.username or p.password or p.query or p.fragment:
+                raise ValueError("base de publicação inválida")
+            epg_url = public_base.rstrip("/") + "/epg.xml.gz"
+    report["playlist_ready"] = bool(selected and not deployment_blocked)
+    report["epg_ready"] = epg_ready
+    report["status_publishable"] = not deployment_blocked
+    (out/"report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n", encoding="utf-8")
+    if not selected or deployment_blocked:
+        (out/"index.html").write_text('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>IPTV Unifier</title><h1>IPTV Unifier</h1><p>Playlist ainda indisponível: aguardando revisão de autorização.</p><a href="report.json">Relatório de fontes</a></html>',encoding="utf-8")
         return report, False
-    write_m3u(out/"tv.m3u", selected)
+    write_m3u(out/"tv.m3u", selected, epg_url)
     categories = {}
     for e in selected:
         for cat in e.categories or {"Other"}:
@@ -259,8 +300,9 @@ def build(config, approvals, out, review=None, fetch=download):
             if key:
                 categories.setdefault(key, []).append(e)
     for category, channels in categories.items():
-        write_m3u(out/(category+"-tv.m3u"), channels)
-    (out/"index.html").write_text('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>IPTV Unifier</title><h1>IPTV Unifier</h1><a href="tv.m3u">Lista geral</a> | <a href="report.json">Relatório</a></html>',encoding="utf-8")
+        write_m3u(out/(category+"-tv.m3u"), channels, epg_url)
+    epg_links = ' | <a href="epg.xml">EPG XML</a> | <a href="epg.xml.gz">EPG compactado</a> | <a href="epg-attribution.txt">Créditos EPG</a>' if epg_ready else ' | EPG ainda sem programação autorizada'
+    (out/"index.html").write_text('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>IPTV Unifier</title><h1>IPTV Unifier</h1><a href="tv.m3u">Lista geral</a> | <a href="report.json">Relatório</a>'+epg_links+'</html>',encoding="utf-8")
     return report, True
 
 def main():
@@ -269,9 +311,11 @@ def main():
     p.add_argument("--approvals", type=Path, default=Path("approvals.json"))
     p.add_argument("--out", type=Path, default=Path("public"))
     p.add_argument("--review", type=Path)
+    p.add_argument("--epg-config", type=Path, default=Path("epg_sources.json"))
+    p.add_argument("--public-base")
     p.add_argument("--require-publishable", action="store_true")
     args = p.parse_args()
-    report, ready = build(json.loads(args.sources.read_text()), json.loads(args.approvals.read_text()), args.out, args.review)
+    report, ready = build(json.loads(args.sources.read_text()), json.loads(args.approvals.read_text()), args.out, args.review, epg_config=json.loads(args.epg_config.read_text()), public_base=args.public_base)
     print(json.dumps(report,ensure_ascii=False,indent=2))
     print("Publicável:", ready)
     return int(args.require_publishable and not ready)
